@@ -9,6 +9,11 @@ use App\Http\Controllers\Master\MasterBomController;
 use App\Http\Controllers\Master\MasterCrudController;
 use App\Http\Controllers\Master\MasterProductController;
 use App\Http\Controllers\Master\MasterResourceController;
+use App\Http\Controllers\Operator\OperatorDprController;
+use App\Http\Controllers\Operator\OperatorLookupController;
+use App\Http\Controllers\Operator\OperatorPortalController;
+use App\Http\Controllers\Sync\PwaSyncController;
+use App\Http\Controllers\Sync\SyncQueueController;
 use App\Http\Controllers\WelcomeController;
 use Illuminate\Support\Facades\Route;
 
@@ -25,15 +30,46 @@ Route::post('/login_control/index', [AdminAuthController::class, 'store']);
 Route::match(['get', 'post'], '/login_control/logout', [AdminAuthController::class, 'destroy'])->name('admin.logout');
 Route::post('/login_control/getDataDetail/{table}/{where}', [LookupController::class, 'adminLoginDetail']);
 
-// Operator Auth & Public Divisi Lookup
+// Operator Auth & Public Divisi Lookup + Guest-safe PWA endpoints
 Route::get('/login_op', [OperatorAuthController::class, 'create'])->name('operator.login');
 Route::get('/login_op/index', [OperatorAuthController::class, 'create']);
 Route::post('/login_op/ceklogin', [OperatorAuthController::class, 'store']);
 Route::match(['get', 'post'], '/login_op/logout', [OperatorAuthController::class, 'destroy'])->name('operator.logout');
 Route::post('/c_operator/getDataDetail/{table}/{where}', [LookupController::class, 'operatorDetail']);
+Route::get('/login_op/pwa_reference_data', [PwaSyncController::class, 'referenceData']);
+Route::get('/login_op/pwa_session_ping', [PwaSyncController::class, 'sessionPing']);
 
-// Operator Password (operator guard)
+// PWA Async Sync Enqueue (checks operator or admin guard internally -> 401 JSON if guest)
+Route::post('/api/Sync/submit', [PwaSyncController::class, 'submit']);
+
+// Loopback-only Sync Queue Drain
+Route::middleware('local.only')->group(function (): void {
+    Route::match(['get', 'post'], '/c_sync/queue_drain', [SyncQueueController::class, 'drain']);
+});
+
+// Dual-Auth Operator / Admin Lookups & Autocompletes
+Route::middleware('auth.any:admin,operator')->group(function (): void {
+    Route::get('/c_operator/get_autocomplete', [OperatorLookupController::class, 'bom']);
+    Route::post('/c_operator/getdatabomMesinDPR', [OperatorLookupController::class, 'bomMachines']);
+    Route::post('/c_operator/getdataRelease', [OperatorLookupController::class, 'release']);
+    Route::match(['get', 'post'], '/c_operator/showRelease/{id}', [OperatorLookupController::class, 'releaseItems']);
+    Route::match(['get', 'post'], '/c_operator/showRelease_edit/{id}', [OperatorLookupController::class, 'releaseItemsEdit']);
+    Route::get('/c_operator/get_autocompleteDefect', [OperatorLookupController::class, 'defect']);
+    Route::get('/c_operator/get_autocompleteLosstime', [OperatorLookupController::class, 'losstime']);
+    Route::post('/c_operator/check_prod_plan', [OperatorLookupController::class, 'prodPlan']);
+    Route::get('/c_dpr/get_autocomplete_cutting_tools', [OperatorLookupController::class, 'cuttingTools']);
+});
+
+// Operator Authenticated Area (Portal, Input DPR, PWA, Receipt, List, Password)
 Route::middleware('auth:operator')->group(function (): void {
+    Route::get('/login_op/input', [OperatorPortalController::class, 'menu'])->name('operator.menu');
+    Route::get('/login_op/input_mesin', [OperatorPortalController::class, 'inputMesin']);
+    Route::get('/login_op/input_dpr', [OperatorDprController::class, 'create']);
+    Route::get('/login_op/input_dpr_pwa', [OperatorDprController::class, 'createPwa']);
+    Route::get('/login_op/list_dpr', [OperatorDprController::class, 'index']);
+    Route::get('/login_op/view_dpr_detail/{id_production}', [OperatorDprController::class, 'show']);
+    Route::post('/c_operator/add', [OperatorDprController::class, 'store']);
+    Route::get('/c_operator/hasil_input/{id_production}', [OperatorDprController::class, 'receipt']);
     Route::get('/login_op/change_password', [OperatorPasswordController::class, 'edit']);
     Route::post('/login_op/change_passwordAct/{id?}', [OperatorPasswordController::class, 'update']);
 });
@@ -120,4 +156,9 @@ Route::middleware('auth:admin')->group(function (): void {
 
     // Machine plan lookup (admin auth)
     Route::post('/c_machine/getPlanforMachineToday/{table}/{where}', [LookupController::class, 'machinePlan']);
+
+    // Supervisor Sync Duplicate Review
+    Route::get('/c_sync/duplicate_review', [SyncQueueController::class, 'duplicateReview']);
+    Route::post('/c_sync/approve_duplicate/{id}', [SyncQueueController::class, 'approveDuplicate']);
+    Route::post('/c_sync/reject_duplicate/{id}', [SyncQueueController::class, 'rejectDuplicate']);
 });
