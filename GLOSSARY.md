@@ -131,5 +131,5 @@ The durable server-side staging queue that accepts operator DPR submissions quic
 _Avoid_: Buffer table, upload spool, inbox
 
 **Tinjauan Duplikat**:
-The supervisor review state for a queued DPR submission whose date, machine, shift, and BOM match an existing production record without explicit operator duplicate confirmation.
+The Kanit / Kasie review state for a queued DPR submission whose date, machine, shift, and BOM match an existing production record without explicit operator duplicate confirmation.
 _Avoid_: Conflict list, double-entry hold, pending review

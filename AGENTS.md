@@ -14,6 +14,11 @@ monitoring over the legacy `dpr_injection_new` schema (`PSI-343`).
   `0003-strict-allowlist-gateways-and-legacy-url-parity.md`).
 - Review-time standards: `CODING_STANDARDS.md`.
 - Migration contract, route map, allowlists, and TDD seams: `MIGRATION.md`.
+- Legacy schema source of truth: `tests/Fixtures/schema.sql` (27 tables,
+  `t_sync_queue`, 67 MySQL views). Consult before writing SQL; key legacy
+  gotchas: `t_production_op_dl` PK is uppercase `id_DL`, `select_bom` aliases
+  `t_bom.id_product` as `id_p_pr`, and `t_production_op` has no `ct_quo` or
+  `cal_dt` columns.
 - Local binaries when not on `PATH`:
   - PHP 8.3: `C:/laragon/bin/php/php-8.3.36-Win32-vs16-x64/php.exe`
   - Local MySQL 8.0.46: `127.0.0.1:3306` (`root`, empty password; do not start

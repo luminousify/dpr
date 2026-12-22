@@ -2,7 +2,14 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\StripIndexPhpPrefix;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use PDO;
+use RecursiveDirectoryIterator;
+use RecursiveIteratorIterator;
+use SplFileInfo;
 use Tests\Concerns\SeedsDprFixtures;
 use Tests\TestCase;
 
@@ -98,5 +105,70 @@ class GuardrailsTest extends TestCase
 
         // OT report metric works without falling back silently
         $this->get('/c_dpr/report/ot_mp/Overtime')->assertOk();
+    }
+
+    public function test_subpath_index_php_prefix_is_stripped_without_losing_subpath(): void
+    {
+        $middleware = new StripIndexPhpPrefix;
+        $request = Request::create(
+            '/dpr_staging/index.php/c_new/home?tab=1',
+            'GET',
+            [],
+            [],
+            [],
+            ['REQUEST_URI' => '/dpr_staging/index.php/c_new/home?tab=1'],
+        );
+
+        $seenUri = '';
+        $middleware->handle($request, static function (Request $next) use (&$seenUri): Response {
+            $seenUri = (string) $next->server->get('REQUEST_URI', '');
+
+            return new Response('ok');
+        });
+
+        $this->assertSame('/dpr_staging/c_new/home?tab=1', $seenUri);
+    }
+
+    public function test_static_config_and_source_invariants_hold(): void
+    {
+        // ADR-0001: empty migrations dir, non-database drivers, stringified PDO fetches
+        $migrationFiles = glob(database_path('migrations/*.php')) ?: [];
+        $this->assertSame([], $migrationFiles, 'database/migrations/ must remain empty.');
+
+        $this->assertNotSame('database', config('session.driver'));
+        $this->assertNotSame('database', config('cache.default'));
+        $this->assertNotSame('database', config('queue.default'));
+
+        $mysqlOptions = config('database.connections.mysql.options');
+        $this->assertIsArray($mysqlOptions);
+        $this->assertTrue($mysqlOptions[PDO::ATTR_STRINGIFY_FETCHES] ?? false);
+
+        // Subpath-safe routing: never use bare Route::redirect() in routes/web.php
+        $routesSource = (string) file_get_contents(base_path('routes/web.php'));
+        $this->assertStringNotContainsString('Route::redirect(', $routesSource);
+
+        // Scan app/, config/, routes/ for banned schema prefixes, FLUSH TABLES, raw curl_*, and LAN/prod IPs
+        $bannedIps = array_map(
+            static fn (string $octet): string => implode('.', ['192', '168', '1', $octet]),
+            ['202', '201', '200', '252', '56', '40', '57'],
+        );
+        foreach (['app', 'config', 'routes'] as $dir) {
+            $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(base_path($dir)));
+            /** @var SplFileInfo $file */
+            foreach ($iterator as $file) {
+                if (! $file->isFile() || $file->getExtension() !== 'php') {
+                    continue;
+                }
+                $contents = (string) file_get_contents($file->getPathname());
+                $path = $file->getPathname();
+
+                $this->assertStringNotContainsString('dpr_injection_new.', $contents, "Hardcoded schema prefix in {$path}");
+                $this->assertStringNotContainsStringIgnoringCase('FLUSH TABLES', $contents, "FLUSH TABLES in {$path}");
+                $this->assertDoesNotMatchRegularExpression('/\bcurl_(init|exec)\s*\(/', $contents, "Raw curl_* in {$path}");
+                foreach ($bannedIps as $ip) {
+                    $this->assertStringNotContainsString($ip, $contents, "Banned IP {$ip} in {$path}");
+                }
+            }
+        }
     }
 }

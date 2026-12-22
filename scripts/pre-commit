@@ -77,7 +77,7 @@ if [ -n "$STAGED_CODE" ]; then
   ' $STAGED_CODE || STATUS=1
 fi
 
-STAGED_SAFETY=$(git diff --cached --name-only --diff-filter=ACM -- 'app/*' 'config/*' 'tests/*' 'phpunit.xml')
+STAGED_SAFETY=$(git diff --cached --name-only --diff-filter=ACM -- 'app/*' 'config/*' 'routes/*' 'tests/*' 'phpunit.xml')
 if [ -n "$STAGED_SAFETY" ]; then
   "$PHP" -r '
     $banned = [
@@ -99,9 +99,33 @@ if [ -n "$STAGED_SAFETY" ]; then
           $fail = 1;
         }
       }
+      if (str_starts_with($f, "app/") || str_starts_with($f, "config/") || str_starts_with($f, "routes/")) {
+        if (str_contains($c, "dpr_injection_new.")) {
+          fwrite(STDERR, "SCHEMA-SAFETY FAIL: $f hardcodes dpr_injection_new. schema prefix.\n");
+          $fail = 1;
+        }
+        if (stripos($c, "FLUSH TABLES") !== false) {
+          fwrite(STDERR, "SQL-SAFETY FAIL: $f contains FLUSH TABLES.\n");
+          $fail = 1;
+        }
+        if (preg_match("/\bcurl_(init|exec)\s*\(/", $c) === 1) {
+          fwrite(STDERR, "HTTP-SAFETY FAIL: $f uses raw curl_* instead of Laravel Http facade.\n");
+          $fail = 1;
+        }
+      }
+      if ($f === "routes/web.php" && str_contains($c, "Route::redirect(")) {
+        fwrite(STDERR, "SUBPATH-SAFETY FAIL: routes/web.php uses Route::redirect() which drops subpath prefixes. Use redirect()->to(url(...)).\n");
+        $fail = 1;
+      }
     }
     exit($fail);
   ' $STAGED_SAFETY || STATUS=1
+fi
+
+STAGED_MIGRATIONS=$(git diff --cached --name-only --diff-filter=ACM -- 'database/migrations/*.php')
+if [ -n "$STAGED_MIGRATIONS" ]; then
+  echo "MIGRATION-SAFETY FAIL: database/migrations/ must remain empty (store test DDL in tests/Fixtures/schema.sql)." >&2
+  STATUS=1
 fi
 
 exit $STATUS
