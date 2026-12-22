@@ -1,0 +1,107 @@
+#!/usr/bin/env bash
+# dpr pre-commit hook (Laravel 13 worktree).
+# Install into repo git hooks dir:
+#   cp scripts/pre-commit "$(git rev-parse --git-common-dir)/hooks/pre-commit"
+# Guarded with [ -f "$TOP/artisan" ] so legacy CI3 branches are never affected.
+set -u
+PHP=C:/laragon/bin/php/php-8.3.36-Win32-vs16-x64/php.exe
+STATUS=0
+
+TOP=$(git rev-parse --show-toplevel)
+if [ ! -f "$TOP/artisan" ]; then
+  exit 0
+fi
+
+STAGED=$(git diff --cached --name-only --diff-filter=ACM -- '*.php')
+for f in $STAGED; do
+  "$PHP" -l "$f" || STATUS=1
+done
+
+if [ -n "$STAGED" ] && [ -f "$TOP/vendor/bin/pint" ]; then
+  "$PHP" "$TOP/vendor/bin/pint" --test $STAGED || STATUS=1
+fi
+
+STAGED_PHPSTAN=$(git diff --cached --name-only --diff-filter=ACM -- 'app/*.php' 'bootstrap/app.php' 'config/*.php' 'routes/*.php')
+if [ -n "$STAGED_PHPSTAN" ] && [ -f "$TOP/vendor/bin/phpstan" ]; then
+  (cd "$TOP" && "$PHP" -d memory_limit=1G "$TOP/vendor/bin/phpstan" analyse --no-progress $STAGED_PHPSTAN) || STATUS=1
+fi
+
+STAGED_TS=$(git diff --cached --name-only --diff-filter=ACM -- '*.ts' '*.tsx')
+if [ -n "$STAGED_TS" ]; then
+  (cd "$TOP" && npx vp check $STAGED_TS) || STATUS=1
+  (cd "$TOP" && npx tsc --noEmit) || STATUS=1
+fi
+
+STAGED_REPOS=$(git diff --cached --name-only --diff-filter=ACM -- 'app/Repositories/*.php')
+if [ -n "$STAGED_REPOS" ]; then
+  "$PHP" -r '
+    $fail = 0;
+    foreach (array_slice($argv, 1) as $f) {
+      $c = @file_get_contents($f);
+      if ($c !== false && str_contains($c, "App\\Services")) {
+        fwrite(STDERR, "BOUNDARY FAIL: $f references App\\Services (repositories must not depend on services).\n");
+        $fail = 1;
+      }
+    }
+    exit($fail);
+  ' $STAGED_REPOS || STATUS=1
+fi
+
+STAGED_SERVICES=$(git diff --cached --name-only --diff-filter=ACM -- 'app/Services/*.php' 'app/Http/Controllers/*.php')
+if [ -n "$STAGED_SERVICES" ]; then
+  "$PHP" -r '
+    $fail = 0;
+    foreach (array_slice($argv, 1) as $f) {
+      $c = @file_get_contents($f);
+      if ($c !== false && str_contains($c, "DB::")) {
+        fwrite(STDERR, "BOUNDARY FAIL: $f uses DB:: (controllers and services must go through repositories).\n");
+        $fail = 1;
+      }
+    }
+    exit($fail);
+  ' $STAGED_SERVICES || STATUS=1
+fi
+
+STAGED_CODE=$(git diff --cached --name-only --diff-filter=ACM -- 'app/*' 'resources/js/*' 'tests/*')
+if [ -n "$STAGED_CODE" ]; then
+  "$PHP" -r '
+    $fail = 0;
+    foreach (array_slice($argv, 1) as $f) {
+      $c = @file_get_contents($f);
+      if ($c !== false && str_contains($c, "\xE2\x80\x94")) {
+        fwrite(STDERR, "HYGIENE FAIL: $f contains a Unicode em-dash (U+2014). Use ASCII hyphen (-) instead.\n");
+        $fail = 1;
+      }
+    }
+    exit($fail);
+  ' $STAGED_CODE || STATUS=1
+fi
+
+STAGED_SAFETY=$(git diff --cached --name-only --diff-filter=ACM -- 'app/*' 'config/*' 'tests/*' 'phpunit.xml')
+if [ -n "$STAGED_SAFETY" ]; then
+  "$PHP" -r '
+    $banned = [
+      "192.168.1.202",
+      "192.168.1.201",
+      "192.168.1.200",
+      "192.168.1.252",
+      "192.168.1.56",
+      "192.168.1.40",
+      "192.168.1.57",
+    ];
+    $fail = 0;
+    foreach (array_slice($argv, 1) as $f) {
+      $c = @file_get_contents($f);
+      if ($c === false) continue;
+      foreach ($banned as $ip) {
+        if (str_contains($c, $ip)) {
+          fwrite(STDERR, "PROD-SAFETY FAIL: $f contains banned LAN/prod IP $ip.\n");
+          $fail = 1;
+        }
+      }
+    }
+    exit($fail);
+  ' $STAGED_SAFETY || STATUS=1
+fi
+
+exit $STATUS
