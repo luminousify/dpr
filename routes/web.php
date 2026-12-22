@@ -14,9 +14,20 @@ use App\Http\Controllers\Master\MasterBomController;
 use App\Http\Controllers\Master\MasterCrudController;
 use App\Http\Controllers\Master\MasterProductController;
 use App\Http\Controllers\Master\MasterResourceController;
+use App\Http\Controllers\Operations\InventoryController;
+use App\Http\Controllers\Operations\MachineController;
+use App\Http\Controllers\Operations\MaterialTransactionController;
+use App\Http\Controllers\Operations\ProductionPlanController;
+use App\Http\Controllers\Operations\RunnerController;
+use App\Http\Controllers\Operations\SchedulerController;
+use App\Http\Controllers\Operations\TransaksiController;
 use App\Http\Controllers\Operator\OperatorDprController;
 use App\Http\Controllers\Operator\OperatorLookupController;
 use App\Http\Controllers\Operator\OperatorPortalController;
+use App\Http\Controllers\Reports\DprReportController;
+use App\Http\Controllers\Reports\GlobalReportController;
+use App\Http\Controllers\Reports\LosstimeTargetController;
+use App\Http\Controllers\Reports\ProductivityReportController;
 use App\Http\Controllers\Sync\PwaSyncController;
 use App\Http\Controllers\Sync\SyncQueueController;
 use App\Http\Controllers\WelcomeController;
@@ -47,9 +58,12 @@ Route::get('/login_op/pwa_session_ping', [PwaSyncController::class, 'sessionPing
 // PWA Async Sync Enqueue (checks operator or admin guard internally -> 401 JSON if guest)
 Route::post('/api/Sync/submit', [PwaSyncController::class, 'submit']);
 
-// Loopback-only Sync Queue Drain
+// Loopback-only Sync Queue Drain & TMS Scheduler Hardware Bridge
 Route::middleware('local.only')->group(function (): void {
     Route::match(['get', 'post'], '/c_sync/queue_drain', [SyncQueueController::class, 'drain']);
+    Route::match(['get', 'post'], '/c_scheduler/ping', [SchedulerController::class, 'ping']);
+    Route::match(['get', 'post'], '/c_scheduler/send_notif_controller_edit/{id}', [SchedulerController::class, 'sendNotifControllerEdit']);
+    Route::match(['get', 'post'], '/c_scheduler/ping_ori', [SchedulerController::class, 'pingOri']);
 });
 
 // Dual-Auth Operator / Admin Lookups & Autocompletes
@@ -198,4 +212,140 @@ Route::middleware('auth:admin')->group(function (): void {
     Route::post('/c_import_csv/upload_csv', [ImportCsvController::class, 'upload']);
     Route::post('/c_import_csv/process_import', [ImportCsvController::class, 'process']);
     Route::get('/c_import_csv/download_template', [ImportCsvController::class, 'downloadTemplate']);
+
+    // DPR Reports & Printable NG Views
+    Route::match(['get', 'post'], '/c_dpr/report/{jenis}/{name}', [DprReportController::class, 'report']);
+    Route::match(['get', 'post'], '/c_dpr/productivity', [DprReportController::class, 'productivity']);
+    Route::match(['get', 'post'], '/c_dpr/productivity_detail', [DprReportController::class, 'productivityDetail']);
+    Route::match(['get', 'post'], '/c_dpr/productivity_detail_by_part_by_month', [DprReportController::class, 'productivityDetailByPartByMonth']);
+    Route::get('/c_dpr/view_detail_worst_nett/{kode}/{bulan}', [DprReportController::class, 'viewDetailWorstNett']);
+    Route::get('/c_dpr/view_detail_worst_gross/{kode}/{bulan}', [DprReportController::class, 'viewDetailWorstGross']);
+    Route::get('/c_dpr/view_detail_bypart/{kode}/{bulan}', [DprReportController::class, 'viewDetailByPart']);
+    Route::get('/c_dpr/print_ng_report', [DprReportController::class, 'printNgReport']);
+    Route::get('/c_dpr/print_ng_monthly_report', [DprReportController::class, 'printNgMonthlyReport']);
+
+    // Global Productivity Reports (C_report)
+    Route::match(['get', 'post'], '/c_report/productivity', [ProductivityReportController::class, 'productivity']);
+    Route::match(['get', 'post'], '/c_report/productivity_quartal', [ProductivityReportController::class, 'quartal']);
+    Route::match(['get', 'post'], '/c_report/annual_productivity', [ProductivityReportController::class, 'annual']);
+    Route::match(['get', 'post'], '/c_report/productivity_detail', [ProductivityReportController::class, 'detail']);
+    Route::match(['get', 'post'], '/c_report/productivity_detail_by_part_by_month', [ProductivityReportController::class, 'detailByPartByMonth']);
+    Route::match(['get', 'post'], '/c_report/summary_prod_by_part', [ProductivityReportController::class, 'summaryByPart']);
+    Route::match(['get', 'post'], '/c_report/worst_gross_nett', [ProductivityReportController::class, 'worstGrossNett']);
+    Route::match(['get', 'post'], '/c_report/productivity_by_month', [ProductivityReportController::class, 'byMonth']);
+    Route::match(['get', 'post'], '/c_report/productivity_by_part_by_machine_by_month', [ProductivityReportController::class, 'byPartByMachineByMonth']);
+    Route::get('/c_report/view_detail_worst_nett/{kode}/{bulan}', [ProductivityReportController::class, 'viewDetailWorstNett']);
+    Route::get('/c_report/view_detail_worst_gross/{kode}/{bulan}', [ProductivityReportController::class, 'viewDetailWorstGross']);
+    Route::get('/c_report/view_detail_bypart/{kode}/{bulan}', [ProductivityReportController::class, 'viewDetailByPart']);
+
+    // Global Analytics, Defect, Loss Time, Targets, Accounting, CT, Cutting Tools, Product Monthly
+    Route::match(['get', 'post'], '/c_report/sevendata', [GlobalReportController::class, 'sevendata']);
+    Route::match(['get', 'post'], '/c_report/productionPPM', [GlobalReportController::class, 'productionPpm']);
+    Route::match(['get', 'post'], '/c_report/production_qty_quartal', [GlobalReportController::class, 'productionQtyQuartal']);
+    Route::match(['get', 'post'], '/c_report/production_qty_ppm_detail', [GlobalReportController::class, 'productionQtyPpmDetail']);
+    Route::match(['get', 'post'], '/c_report/worst_defect_by_ppm', [GlobalReportController::class, 'worstDefectByPpm']);
+    Route::match(['get', 'post'], '/c_report/efesiencyMesin', [GlobalReportController::class, 'efesiencyMesin']);
+    Route::match(['get', 'post'], '/c_report/defect', [GlobalReportController::class, 'defect']);
+    Route::get('/c_report/view_detail_ng/{kategori}/{bulan}', [GlobalReportController::class, 'viewDetailNg']);
+    Route::get('/c_report/view_detail_ng_byproduct/{kode}/{tahun}/{bulan?}', [GlobalReportController::class, 'viewDetailNgByProduct']);
+    Route::get('/c_report/view_detail_ng_bykategori/{nama}/{bulan}', [GlobalReportController::class, 'viewDetailNgByKategori']);
+    Route::match(['get', 'post'], '/c_report/losstime', [GlobalReportController::class, 'losstime']);
+    Route::get('/c_report/view_detail_lt/{kategori}/{bulan}', [GlobalReportController::class, 'viewDetailLt']);
+    Route::get('/c_report/view_detail_lt_byproduct/{kode}/{bulan}', [GlobalReportController::class, 'viewDetailLtByProduct']);
+    Route::get('/c_report/view_detail_lt_bykategori/{nama}/{bulan}', [GlobalReportController::class, 'viewDetailLtByKategori']);
+    Route::get('/c_report/view_detail_lt_byproduct_byname/{kode}/{nama}/{bulan}', [GlobalReportController::class, 'viewDetailLtByProductByName']);
+    Route::post('/c_report/target_create', [LosstimeTargetController::class, 'create']);
+    Route::post('/c_report/target_update/{id}', [LosstimeTargetController::class, 'update']);
+    Route::match(['post', 'delete'], '/c_report/target_delete/{id}', [LosstimeTargetController::class, 'destroy']);
+    Route::post('/c_report/target_auto_copy', [LosstimeTargetController::class, 'autoCopy']);
+    Route::post('/c_report/target_copy_next', [LosstimeTargetController::class, 'copyNext']);
+    Route::post('/c_report/target_month_status', [LosstimeTargetController::class, 'monthStatus']);
+    Route::match(['get', 'post'], '/c_report/analis', [GlobalReportController::class, 'analis']);
+    Route::match(['get', 'post'], '/c_report/kanit_perform', [GlobalReportController::class, 'kanitPerform']);
+    Route::get('/c_report/detail_ng/{dari}/{sampai}/{kanit}', [GlobalReportController::class, 'detailNg']);
+    Route::get('/c_report/detail_lt/{dari}/{sampai}/{kanit}', [GlobalReportController::class, 'detailLt']);
+    Route::match(['get', 'post'], '/c_report/report_akunting', [GlobalReportController::class, 'reportAkunting']);
+    Route::match(['get', 'post'], '/c_report/report_qty_by_cust', [GlobalReportController::class, 'reportQtyByCust']);
+    Route::match(['get', 'post'], '/c_report/report_qty_by_cust_yearly', [GlobalReportController::class, 'reportQtyByCustYearly']);
+    Route::match(['get', 'post'], '/c_report/reportCT', [GlobalReportController::class, 'reportCt']);
+    Route::match(['get', 'post'], '/c_report/reportCTDetail', [GlobalReportController::class, 'reportCtDetail']);
+    Route::match(['get', 'post'], '/c_report/cutting_tool', [GlobalReportController::class, 'cuttingTool']);
+    Route::match(['get', 'post'], '/c_report/report_daily_ok', [GlobalReportController::class, 'reportDailyOk']);
+    Route::match(['get', 'post'], '/c_report/report_product_monthly', [GlobalReportController::class, 'reportProductMonthly']);
+    Route::get('/c_report/report_product_monthly_export', [GlobalReportController::class, 'reportProductMonthlyExport']);
+
+    // Operations: Machine Monitoring & Manpower (C_machine)
+    Route::match(['get', 'post'], '/c_machine', [MachineController::class, 'index']);
+    Route::match(['get', 'post'], '/c_machine/index', [MachineController::class, 'index']);
+    Route::match(['get', 'post'], '/c_machine/machine_use', [MachineController::class, 'machineUse']);
+    Route::match(['get', 'post'], '/c_machine/layar', [MachineController::class, 'layar']);
+    Route::get('/c_machine/view_detail_layar/{tanggal}/{no_mesin}', [MachineController::class, 'viewDetailLayar']);
+    Route::match(['get', 'post'], '/c_machine/addNew', [MachineController::class, 'addNew']);
+    Route::get('/c_machine/add_family_mold', [MachineController::class, 'addFamilyMold']);
+    Route::post('/c_machine/add', [MachineController::class, 'store']);
+    Route::post('/c_machine/add_fm', [MachineController::class, 'storeFamilyMold']);
+    Route::post('/c_machine/add_totalMP', [MachineController::class, 'storeTotalMp']);
+    Route::match(['get', 'post'], '/c_machine/copy', [MachineController::class, 'copy']);
+    Route::get('/c_machine/edit/{id}', [MachineController::class, 'edit']);
+    Route::post('/c_machine/edit_proses/{id}', [MachineController::class, 'update']);
+    Route::post('/c_machine/update_mp', [MachineController::class, 'updateMp']);
+    Route::match(['get', 'post', 'delete'], '/c_machine/delete_machine_use/{id}', [MachineController::class, 'destroyMachineUse']);
+    Route::match(['get', 'post', 'delete'], '/c_machine/delete_total_mp/{id}', [MachineController::class, 'destroyTotalMp']);
+    Route::match(['get', 'post', 'delete'], '/c_machine/delete/{table}/{where}/{id}', [MachineController::class, 'destroyAllowlisted']);
+    Route::match(['get', 'post'], '/c_machine/cekData', [MachineController::class, 'cekData']);
+    Route::get('/c_machine/get_autocomplete', [MachineController::class, 'autocomplete']);
+    Route::match(['get', 'post'], '/c_machine/getTonaseMachine', [MachineController::class, 'tonaseMachine']);
+    Route::post('/c_machine/getdatabomMesinDPR', [MachineController::class, 'bomMachines']);
+
+    // Operations: Production Plan (C_production_plan)
+    Route::match(['get', 'post'], '/c_production_plan', [ProductionPlanController::class, 'index']);
+    Route::match(['get', 'post'], '/c_production_plan/production_plan', [ProductionPlanController::class, 'index']);
+    Route::get('/c_production_plan/production_planAct/{table?}/{where?}/{id?}', [ProductionPlanController::class, 'form']);
+    Route::post('/c_production_plan/Add/{table}/{redirect}', [ProductionPlanController::class, 'add']);
+    Route::post('/c_production_plan/Edit/{table}/{redirect}', [ProductionPlanController::class, 'edit']);
+    Route::match(['get', 'post', 'delete'], '/c_production_plan/Delete/{redirect}/{table}/{where}/{id}', [ProductionPlanController::class, 'destroy']);
+    Route::post('/c_production_plan/import_excel', [ProductionPlanController::class, 'importExcel']);
+    Route::post('/c_production_plan/import_excel_coba/{tanggal}', [ProductionPlanController::class, 'importExcelCoba']);
+    Route::get('/c_production_plan/get_autocomplete', [ProductionPlanController::class, 'autocompleteProduct']);
+    Route::get('/c_production_plan/get_autocompleteEdit', [ProductionPlanController::class, 'autocompleteProduct']);
+    Route::get('/c_production_plan/get_autocompleteMesin', [ProductionPlanController::class, 'autocompleteMachine']);
+    Route::get('/c_production_plan/get_autocompleteMesinEdit', [ProductionPlanController::class, 'autocompleteMachine']);
+    Route::match(['get', 'post'], '/c_production_plan/getTonaseMachine', [ProductionPlanController::class, 'tonaseMachine']);
+
+    // Operations: Material Transaction & Supply Reports (C_material_transaction)
+    Route::match(['get', 'post'], '/c_material_transaction', [MaterialTransactionController::class, 'index']);
+    Route::match(['get', 'post'], '/c_material_transaction/material_transaction', [MaterialTransactionController::class, 'index']);
+    Route::match(['get', 'post'], '/c_material_transaction/material_transaction_coba', [MaterialTransactionController::class, 'daily']);
+    Route::get('/c_material_transaction/material_transactionAct/{table?}/{where?}/{id?}', [MaterialTransactionController::class, 'form']);
+    Route::get('/c_material_transaction/addition_supply_material', [MaterialTransactionController::class, 'addition']);
+    Route::post('/c_material_transaction/Add/{table}/{redirect}', [MaterialTransactionController::class, 'add']);
+    Route::post('/c_material_transaction/Edit/{table}/{redirect}', [MaterialTransactionController::class, 'edit']);
+    Route::match(['get', 'post', 'delete'], '/c_material_transaction/Delete/{redirect}/{table}/{where}/{id}', [MaterialTransactionController::class, 'destroy']);
+    Route::match(['get', 'post'], '/c_material_transaction/report_material_transaction_by_machine', [MaterialTransactionController::class, 'reportByMachine']);
+    Route::match(['get', 'post'], '/c_material_transaction/report_material_transaction_by_part', [MaterialTransactionController::class, 'reportByPart']);
+    Route::match(['get', 'post'], '/c_material_transaction/report_material_transaction_by_material', [MaterialTransactionController::class, 'reportByMaterial']);
+    Route::get('/c_material_transaction/get_autocomplete_product', [MaterialTransactionController::class, 'autocompleteProduct']);
+    Route::get('/c_material_transaction/get_autocomplete_material', [MaterialTransactionController::class, 'autocompleteMaterial']);
+    Route::match(['get', 'post'], '/c_material_transaction/getTonaseMachine', [MaterialTransactionController::class, 'tonaseMachine']);
+
+    // Operations: Runner (C_runner)
+    Route::match(['get', 'post'], '/c_runner', [RunnerController::class, 'index']);
+    Route::match(['get', 'post'], '/c_runner/runner', [RunnerController::class, 'index']);
+    Route::match(['get', 'post'], '/c_runner/supply_material', [RunnerController::class, 'supplyMaterial']);
+    Route::get('/c_runner/supply_materialAct/{table?}/{where?}/{id?}', [RunnerController::class, 'supplyMaterialForm']);
+    Route::get('/c_runner/edit_runner/{tanggal}/{kode_product}/{no_mesin?}', [RunnerController::class, 'editRunner']);
+    Route::post('/c_runner/update_runner', [RunnerController::class, 'updateRunner']);
+    Route::post('/c_runner/Edit/{table}/{redirect}', [RunnerController::class, 'edit']);
+    Route::match(['get', 'post', 'delete'], '/c_runner/Delete/{redirect}/{table}/{where}/{id}', [RunnerController::class, 'destroy']);
+
+    // Operations: Inventory & Transaksi (C_inventory, C_transaksi)
+    Route::match(['get', 'post'], '/c_inventory', [InventoryController::class, 'index']);
+    Route::match(['get', 'post'], '/c_inventory/index', [InventoryController::class, 'index']);
+    Route::get('/c_inventory/view_detail_prod/{id_product}', [InventoryController::class, 'viewDetailProd']);
+    Route::match(['get', 'post'], '/c_inventory/total_prod_filter', [InventoryController::class, 'totalProdFilter']);
+    Route::get('/c_inventory/view_analisis/{id_product}', [InventoryController::class, 'viewAnalisis']);
+    Route::match(['get', 'post'], '/c_inventory/total_prod_analisis', [InventoryController::class, 'totalProdAnalisis']);
+
+    Route::get('/c_transaksi/receiving', [TransaksiController::class, 'receiving']);
+    Route::get('/c_transaksi/shipping', [TransaksiController::class, 'shipping']);
 });
