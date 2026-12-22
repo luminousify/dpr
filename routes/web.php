@@ -4,6 +4,11 @@ use App\Http\Controllers\Auth\AdminAuthController;
 use App\Http\Controllers\Auth\OperatorAuthController;
 use App\Http\Controllers\Auth\OperatorPasswordController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Dpr\DprController;
+use App\Http\Controllers\Dpr\DprDetailController;
+use App\Http\Controllers\Dpr\DprVerificationController;
+use App\Http\Controllers\Export\ExportController;
+use App\Http\Controllers\Import\ImportCsvController;
 use App\Http\Controllers\LookupController;
 use App\Http\Controllers\Master\MasterBomController;
 use App\Http\Controllers\Master\MasterCrudController;
@@ -161,4 +166,36 @@ Route::middleware('auth:admin')->group(function (): void {
     Route::get('/c_sync/duplicate_review', [SyncQueueController::class, 'duplicateReview']);
     Route::post('/c_sync/approve_duplicate/{id}', [SyncQueueController::class, 'approveDuplicate']);
     Route::post('/c_sync/reject_duplicate/{id}', [SyncQueueController::class, 'rejectDuplicate']);
+
+    // DPR CRUD, Inline NG/LT Details, and Verifications
+    Route::match(['get', 'post'], '/c_dpr/dpr', [DprController::class, 'index']);
+    Route::get('/c_dpr/add_dpr', [DprController::class, 'create']);
+    Route::post('/c_dpr/add', [DprController::class, 'store']);
+    Route::get('/c_dpr/view_dpr/{id_production}', [DprController::class, 'show']);
+    Route::get('/c_new/view_production_reporting_op/{id_production}', [DprController::class, 'show']);
+    Route::get('/c_new/edit_production_reporting_op/{id_production}', [DprController::class, 'edit']);
+    Route::post('/c_new/edit_dpr_online', [DprController::class, 'update']);
+    Route::match(['get', 'post', 'delete'], '/c_new/del_production_reporting_op/{id_production}', [DprController::class, 'destroy']);
+
+    Route::post('/c_new/add_table_ng', [DprDetailController::class, 'addNg']);
+    Route::post('/c_new/add_table_lt', [DprDetailController::class, 'addLt']);
+    Route::get('/c_new/loadNG/{id_production}', [DprDetailController::class, 'loadNg']);
+    Route::get('/c_new/loadLT/{id_production}', [DprDetailController::class, 'loadLt']);
+    Route::match(['get', 'post', 'delete'], '/c_new/delete_detail_dl/{id_dl}/{id_production}/{type}', [DprDetailController::class, 'destroy']);
+
+    Route::match(['get', 'post'], '/c_dpr/update_verif_kanit/{id}', [DprVerificationController::class, 'verifyKanit']);
+    Route::match(['get', 'post'], '/c_dpr/verifikasi_dpr_by_kasi', [DprVerificationController::class, 'indexKasi']);
+    Route::post('/c_dpr/edit_verif_bykasi', [DprVerificationController::class, 'verifyKasi']);
+
+    // Exports (.xlsx & CSV)
+    Route::match(['get', 'post'], '/c_export', [ExportController::class, 'index']);
+    Route::match(['get', 'post'], '/c_export/index', [ExportController::class, 'index']);
+    Route::get('/c_export/view_month_data/{month?}/{year?}/{shift?}', [ExportController::class, 'viewMonthData']);
+
+    // CSV Import
+    Route::get('/c_import_csv', [ImportCsvController::class, 'index']);
+    Route::get('/c_import_csv/index', [ImportCsvController::class, 'index']);
+    Route::post('/c_import_csv/upload_csv', [ImportCsvController::class, 'upload']);
+    Route::post('/c_import_csv/process_import', [ImportCsvController::class, 'process']);
+    Route::get('/c_import_csv/download_template', [ImportCsvController::class, 'downloadTemplate']);
 });
