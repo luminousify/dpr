@@ -3,20 +3,16 @@ import { getReferenceData, putReferenceData } from '@/pwa/db';
 
 export interface PwaBomItem {
 	id_bom: string;
-	nama_bom: string;
-	kode_product: string;
-	nama_product: string;
-	nama_proses: string;
+	label: string;
+	kp_pr: string;
 	cyt_mc_bom: string;
 	cyt_mp_bom: string;
 	cyt_quo: string;
 	target_shift: string;
-	id_product: string;
-	cavity: string;
+	id_pr: string;
+	cavity_product: string;
 	customer: string;
 	kode_proses: string;
-	label: string;
-	kp_pr: string;
 }
 
 export interface PwaCuttingToolItem {

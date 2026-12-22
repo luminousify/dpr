@@ -83,6 +83,30 @@ class DprBatchBuilderTest extends TestCase
         $this->assertSame('A', $rows[0]['operator']);
     }
 
+    public function test_build_production_op_rows_strips_approval_and_unknown_columns(): void
+    {
+        $users = [
+            [
+                'operator' => 'A',
+                'qty_ok' => 100,
+                'cek_kanit' => 1,
+                'cek_kasi' => 1,
+                'pic_kasi' => 'Evil',
+                'id_production_op' => 999,
+                'injected_col' => 'bad',
+            ],
+        ];
+
+        $rows = DprBatchBuilder::buildProductionOpRows($users, ['id_production' => 'P1']);
+
+        $this->assertArrayNotHasKey('cek_kanit', $rows[0]);
+        $this->assertArrayNotHasKey('cek_kasi', $rows[0]);
+        $this->assertArrayNotHasKey('pic_kasi', $rows[0]);
+        $this->assertArrayNotHasKey('id_production_op', $rows[0]);
+        $this->assertArrayNotHasKey('injected_col', $rows[0]);
+        $this->assertSame('P1', $rows[0]['id_production']);
+    }
+
     public function test_build_child_rows_merges_extra_fields(): void
     {
         $items = [

@@ -131,7 +131,7 @@ class SyncQueueService
     {
         $row = $this->queueRepository->getById($id);
         if ($row === null) {
-            return ['ok' => false, 'message' => 'Queue row not found (another supervisor may have already actioned it).'];
+            return ['ok' => false, 'message' => 'Queue row not found (another Kanit / Kasie may have already actioned it).'];
         }
 
         if (($row['status'] ?? '') !== 'duplicate_review') {

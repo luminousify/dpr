@@ -217,6 +217,7 @@ class DprRepository
     {
         return $this->mapRows(
             DB::table('t_operator')
+                ->select(['id_operator', 'nik', 'nama_operator', 'jabatan', 'divisi', 'nama_kanit', 'line', 'status'])
                 ->where('jabatan', $jabatan)
                 ->groupBy('nama_operator')
                 ->orderBy('nama_operator')

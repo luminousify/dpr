@@ -48,7 +48,7 @@ class MachineController extends Controller
     public function layar(Request $request): Response
     {
         $tanggal = (string) ($request->input('tanggal') ?: date('Y-m-d'));
-        $shift = (string) ($request->input('shift') ?: $this->defaultShift());
+        $shift = (string) ($request->input('shift') ?: $this->service->defaultShift());
 
         return Inertia::render('machine/layar', [
             'aktif' => 'layar',
@@ -206,18 +206,5 @@ class MachineController extends Controller
     public function bomMachines(Request $request): JsonResponse
     {
         return response()->json($this->operatorDprService->listBomMachines((string) $request->input('id_bom', '')));
-    }
-
-    private function defaultShift(): string
-    {
-        $hour = (int) date('H');
-        if ($hour >= 7 && $hour < 15) {
-            return '1';
-        }
-        if ($hour >= 15 && $hour < 23) {
-            return '2';
-        }
-
-        return '3';
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Reports;
 
+use App\Http\Controllers\Concerns\ParsesReportPeriods;
 use App\Http\Controllers\Controller;
 use App\Services\Reports\GlobalReportService;
 use App\Services\Reports\ProductionReportService;
@@ -11,6 +12,8 @@ use Inertia\Response;
 
 class DprReportController extends Controller
 {
+    use ParsesReportPeriods;
+
     public function __construct(
         private readonly ProductionReportService $productionReportService,
         private readonly GlobalReportService $globalReportService,
@@ -132,20 +135,5 @@ class DprReportController extends Controller
             'title' => 'Monthly NG Report - '.date('F Y', $ts),
             'rows' => $this->productionReportService->monthlyNgPrintRows($year, $month),
         ]);
-    }
-
-    /**
-     * @return array{0: int, 1: int}
-     */
-    private function parseYearMonth(Request $request): array
-    {
-        $raw = (string) ($request->input('tahun') ?: date('Y-m'));
-        $year = (int) substr($raw, 0, 4);
-        $month = (int) substr($raw, 5, 2);
-
-        return [
-            $year >= 2000 ? $year : (int) date('Y'),
-            ($month >= 1 && $month <= 12) ? $month : (int) date('m'),
-        ];
     }
 }

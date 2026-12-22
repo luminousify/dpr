@@ -34,7 +34,7 @@ export default function SyncDuplicateReview({ aktif, rows }: Props) {
 			<Card>
 				<CardHeader>
 					<CardTitle className="flex items-center justify-between text-base">
-						<span>Record Menunggu Persetujuan Supervisor</span>
+						<span>Record Menunggu Persetujuan Kanit / Kasie</span>
 						<Badge variant="secondary">{rows.length} antrean</Badge>
 					</CardTitle>
 				</CardHeader>

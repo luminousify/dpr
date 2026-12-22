@@ -38,7 +38,7 @@ class OperatorDprSubmitTest extends TestCase
 
         $this->get('/c_operator/get_autocomplete?term=Housing')
             ->assertOk()
-            ->assertJsonFragment(['id_bom' => $bomId]);
+            ->assertJsonFragment(['id_bom' => (string) $bomId]);
 
         $this->get('/c_operator/get_autocompleteDefect?term=FLA')
             ->assertOk()

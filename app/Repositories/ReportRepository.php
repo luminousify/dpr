@@ -16,6 +16,8 @@ class ReportRepository
         'qty_lt' => 'qty_lt',
         'target_mc' => 'target_mc',
         'production_time' => 'production_time',
+        'nwt_mp' => 'nwt_mp',
+        'ot_mp' => 'ot_mp',
         'runner' => 'runner',
         'loss_purge' => 'loss_purge',
     ];

@@ -169,7 +169,13 @@ class MasterCatalogService
      */
     public function listOperators(): array
     {
-        return $this->repository->allRows('t_operator', 'nama_operator', 'asc');
+        $rows = $this->repository->allRows('t_operator', 'nama_operator', 'asc');
+
+        return array_map(static function (array $row): array {
+            unset($row['password_op']);
+
+            return $row;
+        }, $rows);
     }
 
     /**

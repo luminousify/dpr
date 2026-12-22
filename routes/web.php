@@ -97,11 +97,13 @@ Route::middleware('auth:operator')->group(function (): void {
 Route::middleware('auth:admin')->group(function (): void {
     Route::match(['get', 'post'], '/c_new/home', [DashboardController::class, 'index'])->name('dashboard');
 
-    // Generic allowlisted CRUD gateway for c_new
-    Route::post('/c_new/Add/{table}/{redirect}', [MasterCrudController::class, 'add']);
-    Route::post('/c_new/Edit/{table}/{redirect}', [MasterCrudController::class, 'edit']);
-    Route::match(['get', 'post', 'delete'], '/c_new/Delete/{redirect}/{table}/{where}/{id}', [MasterCrudController::class, 'delete'])
-        ->where('id', '.*');
+    // Generic allowlisted CRUD gateway for c_new (admin / management roles only)
+    Route::middleware('admin.role:admin,kanit,kadiv,kasie,kadept,staff')->group(function (): void {
+        Route::post('/c_new/Add/{table}/{redirect}', [MasterCrudController::class, 'add']);
+        Route::post('/c_new/Edit/{table}/{redirect}', [MasterCrudController::class, 'edit']);
+        Route::match(['get', 'post', 'delete'], '/c_new/Delete/{redirect}/{table}/{where}/{id}', [MasterCrudController::class, 'delete'])
+            ->where('id', '.*');
+    });
 
     // Master Product
     Route::match(['get', 'post'], '/c_new/master_product', [MasterProductController::class, 'index']);
@@ -160,10 +162,15 @@ Route::middleware('auth:admin')->group(function (): void {
     Route::get('/c_new/edit_master_supply/{id}', [MasterResourceController::class, 'editSupply'])->where('id', '.*');
     Route::post('/c_new/update_master_supply', [MasterResourceController::class, 'updateSupply']);
 
-    // Redirect aliases from legacy master_turunan_material* -> master_supply*
-    Route::redirect('/c_new/master_turunan_material', '/c_new/master_supply', 302);
-    Route::redirect('/c_new/master_turunan_materialAct', '/c_new/master_supplyAct', 302);
-    Route::get('/c_new/edit_master_turunan_material/{id}', fn (string $id) => redirect('/c_new/edit_master_supply/'.trim(ltrim($id, '/'))));
+    // Subpath-safe redirect aliases from legacy master_turunan_material* -> master_supply*
+    Route::get('/c_new/master_turunan_material', fn () => redirect()->to(url('/c_new/master_supply')));
+    Route::get('/c_new/master_turunan_materialAct/{table?}/{where?}/{id?}', function (?string $table = null, ?string $where = null, ?string $id = null) {
+        $segments = array_values(array_filter([$table, $where, $id], static fn (?string $s): bool => $s !== null && $s !== ''));
+        $suffix = $segments !== [] ? '/'.implode('/', array_map('rawurlencode', $segments)) : '';
+
+        return redirect()->to(url('/c_new/master_supplyAct'.$suffix));
+    })->where('id', '.*');
+    Route::get('/c_new/edit_master_turunan_material/{id}', fn (string $id) => redirect()->to(url('/c_new/edit_master_supply/'.trim(ltrim($id, '/')))))->where('id', '.*');
     Route::post('/c_new/update_master_turunan_material', [MasterResourceController::class, 'updateSupply']);
 
     // Master Cutting Tools
@@ -291,7 +298,8 @@ Route::middleware('auth:admin')->group(function (): void {
     Route::post('/c_machine/update_mp', [MachineController::class, 'updateMp']);
     Route::match(['get', 'post', 'delete'], '/c_machine/delete_machine_use/{id}', [MachineController::class, 'destroyMachineUse']);
     Route::match(['get', 'post', 'delete'], '/c_machine/delete_total_mp/{id}', [MachineController::class, 'destroyTotalMp']);
-    Route::match(['get', 'post', 'delete'], '/c_machine/delete/{table}/{where}/{id}', [MachineController::class, 'destroyAllowlisted']);
+    Route::match(['get', 'post', 'delete'], '/c_machine/delete/{table}/{where}/{id}', [MachineController::class, 'destroyAllowlisted'])
+        ->middleware('admin.role:admin,kanit,kadiv,kasie,kadept,staff');
     Route::match(['get', 'post'], '/c_machine/cekData', [MachineController::class, 'cekData']);
     Route::get('/c_machine/get_autocomplete', [MachineController::class, 'autocomplete']);
     Route::match(['get', 'post'], '/c_machine/getTonaseMachine', [MachineController::class, 'tonaseMachine']);
@@ -301,9 +309,11 @@ Route::middleware('auth:admin')->group(function (): void {
     Route::match(['get', 'post'], '/c_production_plan', [ProductionPlanController::class, 'index']);
     Route::match(['get', 'post'], '/c_production_plan/production_plan', [ProductionPlanController::class, 'index']);
     Route::get('/c_production_plan/production_planAct/{table?}/{where?}/{id?}', [ProductionPlanController::class, 'form']);
-    Route::post('/c_production_plan/Add/{table}/{redirect}', [ProductionPlanController::class, 'add']);
-    Route::post('/c_production_plan/Edit/{table}/{redirect}', [ProductionPlanController::class, 'edit']);
-    Route::match(['get', 'post', 'delete'], '/c_production_plan/Delete/{redirect}/{table}/{where}/{id}', [ProductionPlanController::class, 'destroy']);
+    Route::middleware('admin.role:admin,ppic,qa,tm,kadiv,kasie,kadept,staff')->group(function (): void {
+        Route::post('/c_production_plan/Add/{table}/{redirect}', [ProductionPlanController::class, 'add']);
+        Route::post('/c_production_plan/Edit/{table}/{redirect}', [ProductionPlanController::class, 'edit']);
+        Route::match(['get', 'post', 'delete'], '/c_production_plan/Delete/{redirect}/{table}/{where}/{id}', [ProductionPlanController::class, 'destroy']);
+    });
     Route::post('/c_production_plan/import_excel', [ProductionPlanController::class, 'importExcel']);
     Route::post('/c_production_plan/import_excel_coba/{tanggal}', [ProductionPlanController::class, 'importExcelCoba']);
     Route::get('/c_production_plan/get_autocomplete', [ProductionPlanController::class, 'autocompleteProduct']);
@@ -318,9 +328,11 @@ Route::middleware('auth:admin')->group(function (): void {
     Route::match(['get', 'post'], '/c_material_transaction/material_transaction_coba', [MaterialTransactionController::class, 'daily']);
     Route::get('/c_material_transaction/material_transactionAct/{table?}/{where?}/{id?}', [MaterialTransactionController::class, 'form']);
     Route::get('/c_material_transaction/addition_supply_material', [MaterialTransactionController::class, 'addition']);
-    Route::post('/c_material_transaction/Add/{table}/{redirect}', [MaterialTransactionController::class, 'add']);
-    Route::post('/c_material_transaction/Edit/{table}/{redirect}', [MaterialTransactionController::class, 'edit']);
-    Route::match(['get', 'post', 'delete'], '/c_material_transaction/Delete/{redirect}/{table}/{where}/{id}', [MaterialTransactionController::class, 'destroy']);
+    Route::middleware('admin.role:admin,mixer,kadiv,kasie,kadept,staff')->group(function (): void {
+        Route::post('/c_material_transaction/Add/{table}/{redirect}', [MaterialTransactionController::class, 'add']);
+        Route::post('/c_material_transaction/Edit/{table}/{redirect}', [MaterialTransactionController::class, 'edit']);
+        Route::match(['get', 'post', 'delete'], '/c_material_transaction/Delete/{redirect}/{table}/{where}/{id}', [MaterialTransactionController::class, 'destroy']);
+    });
     Route::match(['get', 'post'], '/c_material_transaction/report_material_transaction_by_machine', [MaterialTransactionController::class, 'reportByMachine']);
     Route::match(['get', 'post'], '/c_material_transaction/report_material_transaction_by_part', [MaterialTransactionController::class, 'reportByPart']);
     Route::match(['get', 'post'], '/c_material_transaction/report_material_transaction_by_material', [MaterialTransactionController::class, 'reportByMaterial']);
@@ -335,8 +347,10 @@ Route::middleware('auth:admin')->group(function (): void {
     Route::get('/c_runner/supply_materialAct/{table?}/{where?}/{id?}', [RunnerController::class, 'supplyMaterialForm']);
     Route::get('/c_runner/edit_runner/{tanggal}/{kode_product}/{no_mesin?}', [RunnerController::class, 'editRunner']);
     Route::post('/c_runner/update_runner', [RunnerController::class, 'updateRunner']);
-    Route::post('/c_runner/Edit/{table}/{redirect}', [RunnerController::class, 'edit']);
-    Route::match(['get', 'post', 'delete'], '/c_runner/Delete/{redirect}/{table}/{where}/{id}', [RunnerController::class, 'destroy']);
+    Route::middleware('admin.role:admin,kanit,kadiv,kasie,kadept,staff')->group(function (): void {
+        Route::post('/c_runner/Edit/{table}/{redirect}', [RunnerController::class, 'edit']);
+        Route::match(['get', 'post', 'delete'], '/c_runner/Delete/{redirect}/{table}/{where}/{id}', [RunnerController::class, 'destroy']);
+    });
 
     // Operations: Inventory & Transaksi (C_inventory, C_transaksi)
     Route::match(['get', 'post'], '/c_inventory', [InventoryController::class, 'index']);

@@ -47,34 +47,37 @@ class ProductionPlanController extends Controller
 
     public function add(Request $request, string $table, string $redirect): RedirectResponse
     {
-        if (! $this->service->store($table, $request->all())) {
+        $target = OperationsAllowlist::resolveRedirect('c_production_plan', $redirect);
+        if ($target === null || ! $this->service->store($table, $request->all())) {
             abort(404);
         }
 
-        return redirect(OperationsAllowlist::resolveRedirect('c_production_plan', $redirect))
+        return redirect($target)
             ->with('success', 'Production plan berhasil disimpan.');
     }
 
     public function edit(Request $request, string $table, string $redirect): RedirectResponse
     {
+        $target = OperationsAllowlist::resolveRedirect('c_production_plan', $redirect);
         $id = (string) $request->input('id', '');
         $where = (string) $request->input('where', 'id');
 
-        if (! $this->service->update($table, $where, $id, $request->all())) {
+        if ($target === null || ! $this->service->update($table, $where, $id, $request->all())) {
             abort(404);
         }
 
-        return redirect(OperationsAllowlist::resolveRedirect('c_production_plan', $redirect))
+        return redirect($target)
             ->with('success', 'Production plan berhasil diperbarui.');
     }
 
     public function destroy(string $redirect, string $table, string $where, string $id): RedirectResponse
     {
-        if (! $this->service->delete($table, $where, $id)) {
+        $target = OperationsAllowlist::resolveRedirect('c_production_plan', $redirect);
+        if ($target === null || ! $this->service->delete($table, $where, $id)) {
             abort(404);
         }
 
-        return redirect(OperationsAllowlist::resolveRedirect('c_production_plan', $redirect))
+        return redirect($target)
             ->with('success', 'Production plan berhasil dihapus.');
     }
 

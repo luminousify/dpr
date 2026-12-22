@@ -58,6 +58,39 @@ export function ReportChart({
 		URL.revokeObjectURL(url);
 	};
 
+	const exportPng = () => {
+		const svg = containerRef.current?.querySelector('svg');
+		if (!svg) {
+			return;
+		}
+		const rect = svg.getBoundingClientRect();
+		const width = Math.max(1, Math.round(rect.width || 800));
+		const h = Math.max(1, Math.round(rect.height || height));
+		const xml = new XMLSerializer().serializeToString(svg);
+		const svgBlob = new Blob([xml], { type: 'image/svg+xml;charset=utf-8' });
+		const svgUrl = URL.createObjectURL(svgBlob);
+		const img = new Image();
+		img.onload = () => {
+			const canvas = document.createElement('canvas');
+			canvas.width = width * 2;
+			canvas.height = h * 2;
+			const ctx = canvas.getContext('2d');
+			if (ctx) {
+				ctx.scale(2, 2);
+				ctx.fillStyle = '#ffffff';
+				ctx.fillRect(0, 0, width, h);
+				ctx.drawImage(img, 0, 0, width, h);
+				const link = document.createElement('a');
+				link.href = canvas.toDataURL('image/png');
+				link.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.png`;
+				link.click();
+			}
+			URL.revokeObjectURL(svgUrl);
+		};
+		img.onerror = () => URL.revokeObjectURL(svgUrl);
+		img.src = svgUrl;
+	};
+
 	const exportCsv = () => {
 		const keys = [xKey, ...series.map((s) => s.dataKey)];
 		const lines = [
@@ -81,6 +114,10 @@ export function ReportChart({
 					<Button type="button" variant="outline" size="sm" onClick={exportSvg}>
 						<Download className="mr-1 h-3.5 w-3.5" />
 						SVG
+					</Button>
+					<Button type="button" variant="outline" size="sm" onClick={exportPng}>
+						<Download className="mr-1 h-3.5 w-3.5" />
+						PNG
 					</Button>
 					<Button type="button" variant="outline" size="sm" onClick={exportCsv}>
 						<Download className="mr-1 h-3.5 w-3.5" />

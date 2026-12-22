@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureAdminRole;
 use App\Http\Middleware\EnsureAnyAuthenticated;
 use App\Http\Middleware\EnsureLocalOnly;
 use App\Http\Middleware\HandleAppearance;
@@ -43,6 +44,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->alias([
+            'admin.role' => EnsureAdminRole::class,
             'auth.any' => EnsureAnyAuthenticated::class,
             'local.only' => EnsureLocalOnly::class,
         ]);

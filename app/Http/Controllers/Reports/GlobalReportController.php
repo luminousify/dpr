@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Reports;
 
+use App\Http\Controllers\Concerns\ParsesReportPeriods;
 use App\Http\Controllers\Controller;
 use App\Services\Reports\GlobalReportService;
 use App\Services\Reports\ProductMonthlyExportService;
@@ -12,6 +13,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GlobalReportController extends Controller
 {
+    use ParsesReportPeriods;
+
     public function __construct(
         private readonly GlobalReportService $service,
         private readonly ProductMonthlyExportService $productExportService,
@@ -426,28 +429,5 @@ class GlobalReportController extends Controller
         }
 
         return $this->productExportService->streamXlsx($year, $month, $customer);
-    }
-
-    private function parseYear(Request $request): int
-    {
-        $raw = (string) ($request->input('tahun') ?: date('Y'));
-        $year = (int) substr($raw, 0, 4);
-
-        return $year >= 2000 ? $year : (int) date('Y');
-    }
-
-    /**
-     * @return array{0: int, 1: int}
-     */
-    private function parseYearMonth(Request $request): array
-    {
-        $raw = (string) ($request->input('tahun') ?: date('Y-m'));
-        $year = (int) substr($raw, 0, 4);
-        $month = (int) substr($raw, 5, 2);
-
-        return [
-            $year >= 2000 ? $year : (int) date('Y'),
-            ($month >= 1 && $month <= 12) ? $month : (int) date('m'),
-        ];
     }
 }

@@ -13,6 +13,21 @@ namespace App\Services\Dpr;
 class DprBatchBuilder
 {
     /**
+     * Explicit writable columns for t_production_op inserts.
+     * Deliberately excludes approval/identity columns (id_production_op, cek_kanit, cek_kasi, pic_kasi).
+     *
+     * @var list<string>
+     */
+    public const PRODUCTION_OP_WRITABLE_COLUMNS = [
+        'id_production', 'id_bom', 'tanggal', 'shift', 'operator', 'kanit', 'group',
+        'mac', 'mesin', 'proses', 'wh', 'nwt_mp', 'nwt_mh', 'ot_mp', 'ot_mh',
+        'lot_global', 'pic', 'tanggal_input', 'ct_mc', 'ct_mp', 'ct_mc_aktual',
+        'ct_mp_aktual', 'target_mc', 'keterangan', 'lot_material_no', 'target',
+        'qty_ok', 'qty_ng', 'qty_lt', 'runner', 'loss_purge', 'cavity', 'cavity2',
+        'tooling', 'nett_prod', 'gross_prod', 'production_time', 'customer',
+    ];
+
+    /**
      * @param  array<mixed>  $users
      * @param  array<string, mixed>  $extra
      * @return list<array<string, mixed>>
@@ -20,6 +35,7 @@ class DprBatchBuilder
     public static function buildProductionOpRows(array $users, array $extra): array
     {
         $rows = [];
+        $allowed = array_flip(self::PRODUCTION_OP_WRITABLE_COLUMNS);
 
         foreach ($users as $user) {
             if (! is_array($user)) {
@@ -32,8 +48,11 @@ class DprBatchBuilder
                 $user['qty_lt'] = is_numeric($user['qty_lt']) ? (float) $user['qty_lt'] : 0.0;
             }
 
+            $filteredUser = array_intersect_key($user, $allowed);
+            $filteredExtra = array_intersect_key($extra, $allowed);
+
             /** @var array<string, mixed> $merged */
-            $merged = array_merge($user, $extra);
+            $merged = array_merge($filteredUser, $filteredExtra);
             $rows[] = $merged;
         }
 

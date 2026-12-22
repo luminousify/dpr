@@ -53,6 +53,13 @@ class MasterCrudService
             }
             /** @var array<string, mixed> $row */
             $filtered = MasterAllowlist::filterWritableRow($table, $row);
+            // Preserve existing credentials if password field is left blank on edit.
+            if (array_key_exists('password', $filtered) && trim((string) $filtered['password']) === '') {
+                unset($filtered['password']);
+            }
+            if (array_key_exists('password_op', $filtered) && trim((string) $filtered['password_op']) === '') {
+                unset($filtered['password_op']);
+            }
             if ($filtered === []) {
                 continue;
             }
@@ -82,6 +89,11 @@ class MasterCrudService
             throw new InvalidArgumentException("Read target [{$table}.{$whereColumn}] is not allowed for {$scope}.");
         }
 
-        return $this->repository->findByKey($table, $whereColumn, trim(ltrim($id, '/')));
+        $record = $this->repository->findByKey($table, $whereColumn, trim(ltrim($id, '/')));
+        if ($record !== null) {
+            unset($record['password'], $record['password_op']);
+        }
+
+        return $record;
     }
 }

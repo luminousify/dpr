@@ -83,24 +83,26 @@ class RunnerController extends Controller
 
     public function edit(Request $request, string $table, string $redirect): RedirectResponse
     {
+        $target = OperationsAllowlist::resolveRedirect('c_runner', $redirect);
         $id = (string) $request->input('id', '');
         $where = (string) $request->input('where', 'id');
 
-        if (! $this->service->updateMaterialTransaction($table, $where, $id, $request->all())) {
+        if ($target === null || ! $this->service->updateMaterialTransaction($table, $where, $id, $request->all())) {
             abort(404);
         }
 
-        return redirect(OperationsAllowlist::resolveRedirect('c_runner', $redirect))
+        return redirect($target)
             ->with('success', 'Data berhasil diperbarui.');
     }
 
     public function destroy(string $redirect, string $table, string $where, string $id): RedirectResponse
     {
-        if (! $this->service->deleteMaterialTransaction($table, $where, $id)) {
+        $target = OperationsAllowlist::resolveRedirect('c_runner', $redirect);
+        if ($target === null || ! $this->service->deleteMaterialTransaction($table, $where, $id)) {
             abort(404);
         }
 
-        return redirect(OperationsAllowlist::resolveRedirect('c_runner', $redirect))
+        return redirect($target)
             ->with('success', 'Data berhasil dihapus.');
     }
 }

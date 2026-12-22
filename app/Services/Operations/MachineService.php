@@ -7,10 +7,29 @@ use App\Repositories\OperationsRepository;
 
 class MachineService
 {
+    public const SHIFT_1_START_HOUR = 7;
+
+    public const SHIFT_2_START_HOUR = 15;
+
+    public const SHIFT_3_START_HOUR = 23;
+
     public function __construct(
         private readonly OperationsRepository $operationsRepository,
         private readonly DprRepository $dprRepository,
     ) {}
+
+    public function defaultShift(?int $hour = null): string
+    {
+        $h = $hour ?? (int) date('H');
+        if ($h >= self::SHIFT_1_START_HOUR && $h < self::SHIFT_2_START_HOUR) {
+            return '1';
+        }
+        if ($h >= self::SHIFT_2_START_HOUR && $h < self::SHIFT_3_START_HOUR) {
+            return '2';
+        }
+
+        return '3';
+    }
 
     /**
      * @return array<string, mixed>

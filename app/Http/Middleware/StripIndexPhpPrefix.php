@@ -19,10 +19,14 @@ class StripIndexPhpPrefix
     {
         $uri = (string) $request->server->get('REQUEST_URI', '');
 
-        if (preg_match('#^(/index\.php)(/.*|\?.*|$)#', $uri, $matches) === 1) {
-            $stripped = $matches[2] !== '' ? $matches[2] : '/';
+        if (preg_match('~^((?:/[^/?#]+)*)/index\.php(/.*|\?.*|$)~', $uri, $matches) === 1) {
+            $prefix = $matches[1];
+            $tail = $matches[2];
+            $stripped = $prefix.($tail !== '' ? $tail : '/');
             if (str_starts_with($stripped, '?')) {
                 $stripped = '/'.$stripped;
+            } elseif ($prefix !== '' && str_starts_with($tail, '?')) {
+                $stripped = $prefix.'/'.$tail;
             }
 
             $server = $request->server->all();

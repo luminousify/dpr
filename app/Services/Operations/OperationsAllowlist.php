@@ -70,11 +70,13 @@ class OperationsAllowlist
         return $out;
     }
 
-    public static function resolveRedirect(string $prefix, string $redirect): string
+    public static function resolveRedirect(string $prefix, string $redirect): ?string
     {
         $allowed = self::ALLOWED_REDIRECTS[$prefix] ?? [];
-        $target = in_array($redirect, $allowed, true) ? $redirect : ($allowed[0] ?? 'index');
+        if (! in_array($redirect, $allowed, true)) {
+            return null;
+        }
 
-        return "/{$prefix}/{$target}";
+        return "/{$prefix}/{$redirect}";
     }
 }

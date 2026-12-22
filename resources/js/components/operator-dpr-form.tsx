@@ -140,16 +140,12 @@ export function OperatorDprForm({ kanit, pwaMode }: OperatorDprFormProps) {
 		setBomOptions(
 			rows.map((r) => ({
 				id_bom: String(r.id_bom ?? ''),
-				nama_bom: r.label,
-				kode_product: '',
-				nama_product: r.kp_pr,
-				nama_proses: '',
 				cyt_mc_bom: String(r.cyt_mc_bom ?? '30'),
 				cyt_mp_bom: String(r.cyt_mp_bom ?? ''),
 				cyt_quo: String(r.cyt_quo ?? r.cyt_mc_bom ?? '30'),
 				target_shift: String(r.target_shift ?? ''),
-				id_product: String(r.id_pr ?? ''),
-				cavity: String(r.cavity_product ?? '1'),
+				id_pr: String(r.id_pr ?? ''),
+				cavity_product: String(r.cavity_product ?? '1'),
 				customer: String(r.customer ?? ''),
 				kode_proses: String(r.kode_proses ?? ''),
 				label: r.label,
@@ -163,8 +159,8 @@ export function OperatorDprForm({ kanit, pwaMode }: OperatorDprFormProps) {
 		setBomQuery(bom.label);
 		setCtMc(bom.cyt_mc_bom || '30');
 		setCtQuo(bom.cyt_quo || bom.cyt_mc_bom || '30');
-		setCavity(bom.cavity || '1');
-		setCavity2(bom.cavity || '1');
+		setCavity(bom.cavity_product || '1');
+		setCavity2(bom.cavity_product || '1');
 		setCustomer(bom.customer || '');
 
 		if (typeof navigator === 'undefined' || navigator.onLine) {
@@ -190,20 +186,18 @@ export function OperatorDprForm({ kanit, pwaMode }: OperatorDprFormProps) {
 
 			const rels = Array.isArray(relRes.data)
 				? relRes.data.map((r) => ({
-						id_product: String(r.id_product ?? bom.id_product),
-						nama_product: String(r.nama_product ?? bom.nama_product),
+						id_product: String(r.id_product ?? bom.id_pr),
+						nama_product: String(r.nama_product ?? bom.kp_pr),
 						qty: qtyOk,
 					}))
 				: [];
 			setReleases(
 				rels.length > 0
 					? rels
-					: [{ id_product: bom.id_product, nama_product: bom.nama_product, qty: qtyOk }],
+					: [{ id_product: bom.id_pr, nama_product: bom.kp_pr, qty: qtyOk }],
 			);
 		} else {
-			setReleases([
-				{ id_product: bom.id_product, nama_product: bom.nama_product, qty: qtyOk },
-			]);
+			setReleases([{ id_product: bom.id_pr, nama_product: bom.kp_pr, qty: qtyOk }]);
 		}
 	};
 
@@ -310,8 +304,8 @@ export function OperatorDprForm({ kanit, pwaMode }: OperatorDprFormProps) {
 				.map((lt) => ({
 					nama: lt.nama,
 					kategori: lt.kategori,
-					qty: String(Math.round((Number.parseFloat(lt.qty) || 0) * 60)),
-					satuan: 'Menit',
+					qty: String(Number.parseFloat(lt.qty) || 0),
+					satuan: 'Jam',
 					type: 'LT',
 				})),
 			ress: releases.map((r) => ({

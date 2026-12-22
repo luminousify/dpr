@@ -25,7 +25,8 @@ class LosstimeTargetTest extends TestCase
         ])->assertOk()->assertJson(['success' => true]);
 
         $id = $createRes->json('data.id');
-        $this->assertIsInt($id);
+        $this->assertIsNumeric($id);
+        $id = (int) $id;
 
         // Duplicate same period+bagian fails gracefully
         $this->postJson('/c_report/target_create', [

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Operations;
 
+use App\Http\Controllers\Concerns\ParsesReportPeriods;
 use App\Http\Controllers\Controller;
 use App\Services\Operations\MachineService;
 use App\Services\Operations\MaterialRunnerInventoryService;
@@ -14,6 +15,8 @@ use Inertia\Response;
 
 class MaterialTransactionController extends Controller
 {
+    use ParsesReportPeriods;
+
     public function __construct(
         private readonly MaterialRunnerInventoryService $service,
         private readonly MachineService $machineService,
@@ -67,34 +70,37 @@ class MaterialTransactionController extends Controller
 
     public function add(Request $request, string $table, string $redirect): RedirectResponse
     {
-        if (! $this->service->storeMaterialTransaction($table, $request->all())) {
+        $target = OperationsAllowlist::resolveRedirect('c_material_transaction', $redirect);
+        if ($target === null || ! $this->service->storeMaterialTransaction($table, $request->all())) {
             abort(404);
         }
 
-        return redirect(OperationsAllowlist::resolveRedirect('c_material_transaction', $redirect))
+        return redirect($target)
             ->with('success', 'Transaksi material berhasil disimpan.');
     }
 
     public function edit(Request $request, string $table, string $redirect): RedirectResponse
     {
+        $target = OperationsAllowlist::resolveRedirect('c_material_transaction', $redirect);
         $id = (string) $request->input('id', '');
         $where = (string) $request->input('where', 'id');
 
-        if (! $this->service->updateMaterialTransaction($table, $where, $id, $request->all())) {
+        if ($target === null || ! $this->service->updateMaterialTransaction($table, $where, $id, $request->all())) {
             abort(404);
         }
 
-        return redirect(OperationsAllowlist::resolveRedirect('c_material_transaction', $redirect))
+        return redirect($target)
             ->with('success', 'Transaksi material berhasil diperbarui.');
     }
 
     public function destroy(string $redirect, string $table, string $where, string $id): RedirectResponse
     {
-        if (! $this->service->deleteMaterialTransaction($table, $where, $id)) {
+        $target = OperationsAllowlist::resolveRedirect('c_material_transaction', $redirect);
+        if ($target === null || ! $this->service->deleteMaterialTransaction($table, $where, $id)) {
             abort(404);
         }
 
-        return redirect(OperationsAllowlist::resolveRedirect('c_material_transaction', $redirect))
+        return redirect($target)
             ->with('success', 'Transaksi material berhasil dihapus.');
     }
 
@@ -161,20 +167,5 @@ class MaterialTransactionController extends Controller
         $term = (string) ($request->query('searchTerm') ?? $request->input('searchTerm', ''));
 
         return response()->json($this->machineService->searchTonaseOptions($term));
-    }
-
-    /**
-     * @return array{0: int, 1: int}
-     */
-    private function parseYearMonth(Request $request): array
-    {
-        $raw = (string) ($request->input('tahun') ?: date('Y-m'));
-        $year = (int) substr($raw, 0, 4);
-        $month = (int) substr($raw, 5, 2);
-
-        return [
-            $year >= 2000 ? $year : (int) date('Y'),
-            ($month >= 1 && $month <= 12) ? $month : (int) date('m'),
-        ];
     }
 }

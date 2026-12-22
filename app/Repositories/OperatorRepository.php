@@ -9,6 +9,11 @@ class OperatorRepository
 {
     use MapsQueryRows;
 
+    /** @var list<string> */
+    private const SAFE_OPERATOR_COLUMNS = [
+        'id_operator', 'nik', 'nama_operator', 'jabatan', 'divisi', 'nama_kanit', 'line', 'status',
+    ];
+
     /**
      * @return list<array<string, mixed>>
      */
@@ -16,6 +21,7 @@ class OperatorRepository
     {
         return $this->mapRows(
             DB::table('t_operator')
+                ->select(self::SAFE_OPERATOR_COLUMNS)
                 ->where('jabatan', 'kanit')
                 ->orderBy('nama_operator', 'asc')
                 ->get(),
@@ -29,6 +35,7 @@ class OperatorRepository
     {
         return $this->mapRows(
             DB::table('t_operator')
+                ->select(self::SAFE_OPERATOR_COLUMNS)
                 ->where('jabatan', $jabatan)
                 ->orderBy('nama_operator', 'asc')
                 ->get(),

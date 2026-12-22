@@ -51,6 +51,7 @@ class TmsBridgeService
         }
 
         $baseUrl = rtrim((string) config('dpr.tms_base_url', 'http://tms.invalid'), '/');
+        $timeout = (int) config('dpr.tms_timeout_seconds', 15);
         $sent = 0;
         $responses = [];
 
@@ -59,7 +60,7 @@ class TmsBridgeService
             $mcCode = sprintf('MC%02d', $mcNum);
             $ip = is_scalar($row['ip'] ?? null) ? trim((string) $row['ip']) : '';
 
-            $httpRes = Http::timeout(10)->get("{$baseUrl}/Machine/get/{$mcCode}");
+            $httpRes = Http::timeout($timeout)->get("{$baseUrl}/Machine/get/{$mcCode}");
             $message = $httpRes->body();
 
             if ($ip !== '') {
